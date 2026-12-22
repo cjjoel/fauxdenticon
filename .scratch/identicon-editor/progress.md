@@ -43,3 +43,17 @@
 
 - Each cell's `onClick` acts only when `event.detail` is 0, which means Space, Enter or a screen reader. Pointer clicks are already handled by the stroke, so removing the check would toggle cells twice.
 - Pressing a cell with the mouse still focuses it, so the last focused cell can follow the pointer.
+
+## 05 — Draw with the keyboard and a screen reader (done)
+
+- `app/canvas.tsx` renders `grid` > `row` > `gridcell` > `button`. The grid role lets screen readers pass arrow keys through to the page. The buttons keep `aria-pressed`, which the tests read.
+- Arrow keys at an edge are swallowed so the page doesn't scroll. With Alt, Ctrl or Cmd held they keep their browser meaning.
+- Space and Enter toggle on keydown, ignoring repeats. The native click flipped cells while Enter was held, and lost the toggle when an arrow was pressed before Space was released. `onClick` now serves only screen readers.
+- Clicking a cell with the mouse also makes it the one Tab returns to.
+- The focus ring is black outside and white inside. At least one band has 4.5:1 contrast or better against every allowed color, including under the crop guide.
+- Checked only in Chromium. Firefox, Safari and real screen readers were not checked.
+
+### For ticket 06
+
+- The canvas focus ring uses fixed black and white because the canvas looks the same in both modes. Don't switch it to theme variables.
+- Controls outside the canvas still use the browser's default focus ring.

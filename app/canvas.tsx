@@ -1,16 +1,22 @@
-import { useRef, type PointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { toCss, type Color } from "./color";
 import {
   BACKGROUND,
   CELL_SIZE,
   GRID_OFFSETS,
+  GRID_SIZE,
   IMAGE_SIZE,
   MARGIN,
+  indexAt,
   origin,
   position,
   type Point,
 } from "./image";
 import { cellsBetween } from "./stroke";
+
+const ROWS = Array.from({ length: GRID_SIZE }, (_, row) =>
+  Array.from({ length: GRID_SIZE }, (_, column) => indexAt(row, column)),
+);
 
 const GRID_LINES = GRID_OFFSETS.map(
   (offset) =>
@@ -18,6 +24,15 @@ const GRID_LINES = GRID_OFFSETS.map(
 ).join("");
 
 const OUTSIDE_CIRCLE = `M0 0H${IMAGE_SIZE}V${IMAGE_SIZE}H0ZM${IMAGE_SIZE / 2} 0A${IMAGE_SIZE / 2} ${IMAGE_SIZE / 2} 0 1 0 ${IMAGE_SIZE / 2} ${IMAGE_SIZE}A${IMAGE_SIZE / 2} ${IMAGE_SIZE / 2} 0 1 0 ${IMAGE_SIZE / 2} 0Z`;
+
+const ARROW_STEPS: Record<string, { rows: number; columns: number }> = {
+  ArrowUp: { rows: -1, columns: 0 },
+  ArrowDown: { rows: 1, columns: 0 },
+  ArrowLeft: { rows: 0, columns: -1 },
+  ArrowRight: { rows: 0, columns: 1 },
+};
+
+const clampToGrid = (n: number) => Math.min(Math.max(n, 0), GRID_SIZE - 1);
 
 type Stroke = { pointerId: number; last: Point; fills: boolean | null };
 
@@ -39,6 +54,8 @@ export function Canvas({
   onPaint: (indexes: number[], filled: boolean) => void;
 }) {
   const stroke = useRef<Stroke | null>(null);
+  const [tabStop, setTabStop] = useState(0);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   function startStroke(event: PointerEvent<HTMLElement>) {
     const isPrimaryPress =
@@ -67,6 +84,25 @@ export function Canvas({
     if (path.length === 0) return;
     current.fills ??= !cells[path[0]];
     onPaint(path, current.fills);
+  }
+
+  function handleKeyDown(event: KeyboardEvent, index: number) {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) onPaint([index], !cells[index]);
+      return;
+    }
+    const step = ARROW_STEPS[event.key];
+    const hasModifier = event.altKey || event.ctrlKey || event.metaKey;
+    if (!step || hasModifier) return;
+    event.preventDefault();
+    const row = clampToGrid(position(index).row + step.rows);
+    const column = clampToGrid(position(index).column + step.columns);
+    buttons.current[indexAt(row, column)]?.focus();
+  }
+
+  function suppressSpaceClick(event: KeyboardEvent) {
+    if (event.key === " ") event.preventDefault();
   }
 
   return (
@@ -110,19 +146,35 @@ export function Canvas({
           fillRule="evenodd"
         />
       </svg>
-      <div className="absolute inset-1/12 grid grid-cols-5 grid-rows-5">
-        {cells.map((filled, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={`Row ${position(i).row + 1}, column ${position(i).column + 1}`}
-            aria-pressed={filled}
-            onClick={(event) => {
-              const isFromKeyboard = event.detail === 0;
-              if (isFromKeyboard) onPaint([i], !filled);
-            }}
-            className="cursor-pointer hover:bg-black/6"
-          />
+      <div
+        role="grid"
+        aria-label="Identicon canvas, 5 by 5. Use the arrow keys to move between cells and Space or Enter to fill or empty one."
+        className="absolute inset-1/12 grid grid-rows-5"
+      >
+        {ROWS.map((indexes, row) => (
+          <div key={row} role="row" className="grid grid-cols-5">
+            {indexes.map((i, column) => (
+              <div key={i} role="gridcell" className="grid">
+                <button
+                  ref={(button) => {
+                    buttons.current[i] = button;
+                  }}
+                  type="button"
+                  aria-label={`Row ${row + 1}, column ${column + 1}`}
+                  aria-pressed={cells[i]}
+                  tabIndex={i === tabStop ? 0 : -1}
+                  onFocus={() => setTabStop(i)}
+                  onKeyDown={(event) => handleKeyDown(event, i)}
+                  onKeyUp={suppressSpaceClick}
+                  onClick={(event) => {
+                    const isFromScreenReader = event.detail === 0;
+                    if (isFromScreenReader) onPaint([i], !cells[i]);
+                  }}
+                  className="cursor-pointer -outline-offset-2 outline-black hover:bg-black/6 focus-visible:inset-ring-4 focus-visible:inset-ring-white focus-visible:outline-2"
+                />
+              </div>
+            ))}
+          </div>
         ))}
       </div>
     </div>

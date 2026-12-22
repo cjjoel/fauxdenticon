@@ -388,6 +388,149 @@ test.describe("on a touch screen", () => {
   });
 });
 
+test("arrow keys move focus one cell in each direction", async ({ page }) => {
+  await page.keyboard.press("Tab");
+  await expect(cell(page, 1, 1)).toBeFocused();
+
+  for (const [key, row, column] of [
+    ["ArrowRight", 1, 2],
+    ["ArrowDown", 2, 2],
+    ["ArrowLeft", 2, 1],
+    ["ArrowUp", 1, 1],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(cell(page, row, column)).toBeFocused();
+  }
+  expect(await pressedStates(page)).toEqual(gridWithFilled());
+});
+
+test("arrow keys stop at all four edges without scrolling the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 300 });
+  await page.keyboard.press("Tab");
+  await expect(cell(page, 1, 1)).toBeFocused();
+
+  for (const [key, row, column] of [
+    ["ArrowRight", 1, 5],
+    ["ArrowDown", 5, 5],
+    ["ArrowLeft", 5, 1],
+    ["ArrowUp", 1, 1],
+  ] as const) {
+    for (let i = 0; i < 4; i++) await page.keyboard.press(key);
+    await expect(cell(page, row, column)).toBeFocused();
+
+    const before = await scrollPosition(page);
+    await page.keyboard.press(key);
+    await page.waitForTimeout(200);
+    await expect(cell(page, row, column)).toBeFocused();
+    expect(await scrollPosition(page)).toBe(before);
+  }
+});
+
+test("the grid is one Tab stop and remembers the last focused cell", async ({
+  page,
+}) => {
+  await page.keyboard.press("Tab");
+  await expect(cell(page, 1, 1)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(cell(page, 2, 2)).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(swatches(page).first()).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(cell(page, 2, 2)).toBeFocused();
+
+  await cell(page, 4, 3).click();
+  await page.keyboard.press("Tab");
+  await expect(swatches(page).first()).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(cell(page, 4, 3)).toBeFocused();
+});
+
+for (const key of ["Space", "Enter"]) {
+  test(`${key} toggles the focused cell once per press`, async ({ page }) => {
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press(key);
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(1));
+    await expect(cell(page, 1, 2)).toBeFocused();
+
+    await page.keyboard.press(key);
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
+
+    for (let i = 0; i < 4; i++) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press(key);
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(1, 6));
+  });
+}
+
+test("Space still toggles the cell when an arrow is pressed before it is released", async ({
+  page,
+}) => {
+  await page.keyboard.press("Tab");
+  await page.keyboard.down("Space");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.up("Space");
+  await expect(cell(page, 1, 2)).toBeFocused();
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(0));
+});
+
+test("a screen reader's click toggles the cell", async ({ page }) => {
+  await cell(page, 2, 3).evaluate((button: HTMLElement) => button.click());
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(7));
+});
+
+test("the grid and its cells describe themselves to a screen reader", async ({
+  page,
+}) => {
+  const grid = page.getByRole("grid", {
+    name: "Identicon canvas, 5 by 5. Use the arrow keys to move between cells and Space or Enter to fill or empty one.",
+  });
+  await expect(grid.getByRole("row")).toHaveCount(5);
+  await expect(grid.getByRole("row").nth(1).getByRole("gridcell").nth(2))
+    .toMatchAriaSnapshot(`
+    - gridcell "Row 2, column 3":
+      - button "Row 2, column 3"
+  `);
+
+  await cell(page, 2, 3).click();
+  await expect(grid.getByRole("button", { pressed: true })).toHaveCount(1);
+  await expect(
+    grid.getByRole("button", { pressed: true }),
+  ).toHaveAccessibleName("Row 2, column 3");
+});
+
+test("the focus ring has a dark and a light band on empty and filled cells", async ({
+  page,
+}) => {
+  const ring = async () => {
+    await movePointerOffGrid(page);
+    const { height, pixel } = await decodePng(
+      page,
+      await cell(page, 1, 2).screenshot(),
+    );
+    return [pixel(1, height / 2), pixel(3, height / 2)];
+  };
+  const bands = [
+    [0, 0, 0, 255],
+    [255, 255, 255, 255],
+  ];
+
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(ring).toEqual(bands);
+
+  await page.keyboard.press("Space");
+  await expect.poll(ring).toEqual(bands);
+
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(ring).not.toEqual(bands);
+});
+
 test("Clear empties the grid", async ({ page }) => {
   await cell(page, 1, 1).click();
   await cell(page, 3, 3).click();
