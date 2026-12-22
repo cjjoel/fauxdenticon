@@ -4,22 +4,22 @@
 
 **Blocked by:** 02 — Pick a color
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Spec:** `.scratch/identicon-editor/spec.md` (stories 28–34)
 
 Work locally. Do not push.
 
-- [ ] The settings box has a "Download PNG" primary button above Clear, and a note below Clear: "420 × 420 PNG, ready to upload as a profile picture."
-- [ ] Download is disabled while the canvas is blank, including after Clear.
-- [ ] The file is a PNG named `identicon.png` and measures 420×420 px.
-- [ ] The image has 5×5 cells of 70 px each, a 35 px margin on all sides and an opaque `#f0f0f0` background.
-- [ ] Filled cells use the selected color and match the canvas.
-- [ ] Cell edges are sharp, with no gaps or blending between neighbors.
-- [ ] The image is generated in the browser from state, not captured from the on-screen canvas. It contains no grid lines or crop shading.
-- [ ] The drawing and color are unchanged after a download, and the user can download again.
-- [ ] Tests decode the downloaded file and sample pixels for the background, margins, cell edges and color, and the absence of grid lines and crop shading. They use a color other than the default.
-- [ ] Tests cover the file name, the dimensions, and when Download is disabled.
+- [x] The settings box has a "Download PNG" primary button above Clear, and a note below Clear: "420 × 420 PNG, ready to upload as a profile picture."
+- [x] Download is disabled while the canvas is blank, including after Clear.
+- [x] The file is a PNG named `identicon.png` and measures 420×420 px.
+- [x] The image has 5×5 cells of 70 px each, a 35 px margin on all sides and an opaque `#f0f0f0` background.
+- [x] Filled cells use the selected color and match the canvas.
+- [x] Cell edges are sharp, with no gaps or blending between neighbors.
+- [x] The image is generated in the browser from state, not captured from the on-screen canvas. It contains no grid lines or crop shading.
+- [x] The drawing and color are unchanged after a download, and the user can download again.
+- [x] Tests decode the downloaded file and sample pixels for the background, margins, cell edges and color, and the absence of grid lines and crop shading. They use a color other than the default.
+- [x] Tests cover the file name, the dimensions, and when Download is disabled.
 
 ## Visual reference
 

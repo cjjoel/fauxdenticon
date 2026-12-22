@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Canvas, SIZE } from "./canvas";
+import { Canvas } from "./canvas";
 import { SWATCHES } from "./color";
 import { ColorPicker } from "./color-picker";
+import { GRID_SIZE, downloadPng } from "./image";
 
-const BLANK: boolean[] = Array(SIZE * SIZE).fill(false);
+const BLANK: boolean[] = Array(GRID_SIZE * GRID_SIZE).fill(false);
 
 export function Editor() {
   const [cells, setCells] = useState(BLANK);
@@ -25,14 +26,25 @@ export function Editor() {
           <h2 className="mb-3 font-semibold">Color</h2>
           <ColorPicker color={color} onChange={setColor} />
         </div>
-        <div className="border-t border-line bg-panel p-4">
+        <div className="flex flex-col gap-2 border-t border-line bg-panel p-4">
+          <button
+            type="button"
+            disabled={!cells.includes(true)}
+            onClick={() => downloadPng(cells, color)}
+            className="h-9 cursor-pointer rounded-md bg-primary px-4 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Download PNG
+          </button>
           <button
             type="button"
             onClick={() => setCells(BLANK)}
-            className="h-9 w-full cursor-pointer rounded-md border border-line bg-panel px-4 font-medium"
+            className="h-9 cursor-pointer rounded-md border border-line bg-panel px-4 font-medium"
           >
             Clear
           </button>
+          <p className="mt-1 text-xs text-muted">
+            420 × 420 PNG, ready to upload as a profile picture.
+          </p>
         </div>
       </div>
     </div>

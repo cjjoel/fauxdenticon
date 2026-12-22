@@ -6,6 +6,7 @@
   --panel: #f6f8fa;
   --line: #d1d9e0;
   --muted: #59636e;
+  --primary: #1f883d;
 }
 
 @theme inline {
@@ -14,6 +15,7 @@
   --color-panel: var(--panel);
   --color-line: var(--line);
   --color-muted: var(--muted);
+  --color-primary: var(--primary);
 }
 
 @theme {

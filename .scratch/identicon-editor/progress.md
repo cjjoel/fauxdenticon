@@ -13,10 +13,18 @@
 - `app/color.ts` holds the `Color` type, the swatches and `toCss`. `app/color-picker.tsx` holds the swatches and sliders. The color state is in `app/editor.tsx`.
 - Slider styles are in `app/globals.css` and apply to every range input. They were checked by eye in Chromium, Firefox and WebKit. The automated tests run only in Chromium.
 - Track gradients are inset by half a thumb, so the color under the thumb matches the selected color.
-- In the tests, `centerColor` reads a cell's on-screen color from a screenshot. Ticket 03 needs a similar PNG decoder for the download.
+- In the tests, `centerColor` reads a cell's on-screen color from a screenshot.
+
+## 03 — Download the PNG (done)
+
+- `app/image.ts` holds the image geometry, shared with `app/canvas.tsx`, and `downloadPng`, which draws the file from state.
+- In the tests, `decodePng` reads pixels from any PNG and `downloadPng` returns the file's name and bytes.
+- On-screen and downloaded colors were compared once across GitHub's range in Chromium and matched exactly. The download was not checked in Firefox or Safari.
+- Don't run lint while Playwright is running. Playwright deletes `test-results`, which can crash ESLint.
 
 ### For ticket 06
 
+- The Download button color is `--primary` in `app/globals.css` and needs its dark value.
 - The prototype fails lint and format check, so it is ignored in `eslint.config.mjs` and `.prettierignore`. Remove both entries when deleting it.
 - The prototype is committed (`0a18444`), although the ticket and spec say it isn't.
 - The starter dark mode styles were removed. Colors are CSS variables in `app/globals.css`, ready for dark values.

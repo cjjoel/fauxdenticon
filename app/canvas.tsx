@@ -1,21 +1,20 @@
 import { toCss, type Color } from "./color";
+import {
+  BACKGROUND,
+  CELL_SIZE,
+  IMAGE_SIZE,
+  MARGIN,
+  GRID_SIZE,
+  origin,
+  position,
+} from "./image";
 
-export const SIZE = 5;
-const CELL = 70;
-const MARGIN = CELL / 2;
-const IMAGE = SIZE * CELL + 2 * MARGIN;
-
-const GRID_LINES = Array.from({ length: SIZE + 1 }, (_, i) => {
-  const offset = MARGIN + i * CELL;
-  return `M${offset} ${MARGIN}V${IMAGE - MARGIN}M${MARGIN} ${offset}H${IMAGE - MARGIN}`;
+const GRID_LINES = Array.from({ length: GRID_SIZE + 1 }, (_, i) => {
+  const offset = MARGIN + i * CELL_SIZE;
+  return `M${offset} ${MARGIN}V${IMAGE_SIZE - MARGIN}M${MARGIN} ${offset}H${IMAGE_SIZE - MARGIN}`;
 }).join("");
 
-const OUTSIDE_CIRCLE = `M0 0H${IMAGE}V${IMAGE}H0ZM${IMAGE / 2} 0A${IMAGE / 2} ${IMAGE / 2} 0 1 0 ${IMAGE / 2} ${IMAGE}A${IMAGE / 2} ${IMAGE / 2} 0 1 0 ${IMAGE / 2} 0Z`;
-
-const position = (index: number) => ({
-  row: Math.floor(index / SIZE),
-  column: index % SIZE,
-});
+const OUTSIDE_CIRCLE = `M0 0H${IMAGE_SIZE}V${IMAGE_SIZE}H0ZM${IMAGE_SIZE / 2} 0A${IMAGE_SIZE / 2} ${IMAGE_SIZE / 2} 0 1 0 ${IMAGE_SIZE / 2} ${IMAGE_SIZE}A${IMAGE_SIZE / 2} ${IMAGE_SIZE / 2} 0 1 0 ${IMAGE_SIZE / 2} 0Z`;
 
 export function Canvas({
   cells,
@@ -29,20 +28,19 @@ export function Canvas({
   return (
     <div className="relative aspect-square">
       <svg
-        viewBox={`0 0 ${IMAGE} ${IMAGE}`}
+        viewBox={`0 0 ${IMAGE_SIZE} ${IMAGE_SIZE}`}
         className="absolute inset-0 size-full"
         aria-hidden
       >
-        <rect width={IMAGE} height={IMAGE} fill="#f0f0f0" />
+        <rect width={IMAGE_SIZE} height={IMAGE_SIZE} fill={BACKGROUND} />
         {cells.map(
           (filled, i) =>
             filled && (
               <rect
                 key={i}
-                x={MARGIN + position(i).column * CELL}
-                y={MARGIN + position(i).row * CELL}
-                width={CELL}
-                height={CELL}
+                {...origin(i)}
+                width={CELL_SIZE}
+                height={CELL_SIZE}
                 fill={toCss(color)}
                 shapeRendering="crispEdges"
               />
