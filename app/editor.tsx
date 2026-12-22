@@ -12,15 +12,15 @@ export function Editor() {
   const [cells, setCells] = useState(BLANK);
   const [color, setColor] = useState(SWATCHES[0].color);
 
-  function toggle(index: number) {
+  function paint(indexes: number[], filled: boolean) {
     setCells((previous) =>
-      previous.map((filled, i) => (i === index ? !filled : filled)),
+      previous.map((current, i) => (indexes.includes(i) ? filled : current)),
     );
   }
 
   return (
     <div className="mt-6 grid gap-8 md:grid-cols-[420px_1fr]">
-      <Canvas cells={cells} color={color} onToggle={toggle} />
+      <Canvas cells={cells} color={color} onPaint={paint} />
       <div className="self-start overflow-hidden rounded-md border border-line">
         <div className="p-4">
           <h2 className="mb-3 font-semibold">Color</h2>

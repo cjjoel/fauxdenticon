@@ -29,3 +29,17 @@
 - The prototype is committed (`0a18444`), although the ticket and spec say it isn't.
 - The starter dark mode styles were removed. Colors are CSS variables in `app/globals.css`, ready for dark values.
 - The selected swatch ring sits 2–4 px outside the swatch, exactly where a 2 px focus ring with a 2 px offset would go. The two need to be told apart.
+
+## 04 — Draw with strokes (done)
+
+- The canvas wrapper in `app/canvas.tsx` handles all pointer input, using pointer capture. `app/stroke.ts` works out which cells lie between two pointer positions.
+- `Canvas` now has a single `onPaint(indexes, filled)` callback instead of `onToggle`.
+- Control-click never draws, because it is a secondary click on macOS. This also applies on Windows and Linux.
+- Pressing the primary button while another button is already held doesn't start a stroke.
+- Strokes were tested only in Chromium, with a mouse and simulated touch. Pen, Safari, Firefox and real phones were not checked.
+- In the tests, `drag` draws with the mouse, and `swipe` and `touchScreen` simulate fingers.
+
+### For ticket 05
+
+- Each cell's `onClick` acts only when `event.detail` is 0, which means Space, Enter or a screen reader. Pointer clicks are already handled by the stroke, so removing the check would toggle cells twice.
+- Pressing a cell with the mouse still focuses it, so the last focused cell can follow the pointer.

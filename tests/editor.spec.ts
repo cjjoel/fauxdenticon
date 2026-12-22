@@ -56,6 +56,57 @@ const centerColor = async (page: Page, row: number, column: number) => {
 const gridWithFilled = (...filled: number[]) =>
   Array.from({ length: 25 }, (_, i) => filled.includes(i));
 
+type Point = { x: number; y: number };
+
+const cellCenter = async (
+  page: Page,
+  row: number,
+  column: number,
+): Promise<Point> => {
+  const box = (await cell(page, row, column).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+const drag = async (page: Page, [start, ...rest]: Point[], steps = 10) => {
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  for (const { x, y } of rest) await page.mouse.move(x, y, { steps });
+  await page.mouse.up();
+};
+
+const touchScreen = async (page: Page) => {
+  const session = await page.context().newCDPSession(page);
+  const send = (
+    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+    touchPoints: Point[],
+  ) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: touchPoints.map((point, id) => ({ ...point, id })),
+    });
+  return {
+    press: (...points: Point[]) => send("touchStart", points),
+    move: (...points: Point[]) => send("touchMove", points),
+    release: () => send("touchEnd", []),
+    cancel: () => send("touchCancel", []),
+  };
+};
+
+const swipe = async (page: Page, from: Point, to: Point) => {
+  const touch = await touchScreen(page);
+  const steps = 10;
+  await touch.press(from);
+  for (let i = 1; i <= steps; i++) {
+    await touch.move({
+      x: from.x + ((to.x - from.x) * i) / steps,
+      y: from.y + ((to.y - from.y) * i) / steps,
+    });
+  }
+  await touch.release();
+};
+
+const scrollPosition = (page: Page) => page.evaluate(() => window.scrollY);
+
 const swatchGroup = (page: Page) =>
   page.getByRole("group", { name: "Color swatches" });
 
@@ -109,6 +160,232 @@ test("a cell can be clicked where the crop guide shades it", async ({
 }) => {
   await cell(page, 1, 1).click({ position: { x: 5, y: 5 } });
   await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(0));
+});
+
+test("dragging from an empty cell fills every cell on the path", async ({
+  page,
+}) => {
+  await drag(page, [
+    await cellCenter(page, 2, 1),
+    await cellCenter(page, 2, 4),
+    await cellCenter(page, 4, 4),
+  ]);
+  await expect
+    .poll(() => pressedStates(page))
+    .toEqual(gridWithFilled(5, 6, 7, 8, 13, 18));
+});
+
+test("dragging from a filled cell erases every cell on the path", async ({
+  page,
+}) => {
+  await drag(page, [
+    await cellCenter(page, 2, 1),
+    await cellCenter(page, 2, 5),
+  ]);
+  await expect
+    .poll(() => pressedStates(page))
+    .toEqual(gridWithFilled(5, 6, 7, 8, 9));
+
+  await drag(page, [
+    await cellCenter(page, 2, 2),
+    await cellCenter(page, 2, 4),
+  ]);
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(5, 9));
+});
+
+test("a stroke keeps its mode across filled and empty cells", async ({
+  page,
+}) => {
+  await cell(page, 3, 2).click();
+  await cell(page, 3, 4).click();
+  await drag(page, [
+    await cellCenter(page, 3, 1),
+    await cellCenter(page, 3, 5),
+  ]);
+  await expect
+    .poll(() => pressedStates(page))
+    .toEqual(gridWithFilled(10, 11, 12, 13, 14));
+
+  await cell(page, 3, 2).click();
+  await cell(page, 3, 4).click();
+  await drag(page, [
+    await cellCenter(page, 3, 1),
+    await cellCenter(page, 3, 5),
+  ]);
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
+});
+
+test("a stroke can cross the same cell twice without flipping it", async ({
+  page,
+}) => {
+  await drag(page, [
+    await cellCenter(page, 1, 1),
+    await cellCenter(page, 1, 3),
+    await cellCenter(page, 1, 1),
+  ]);
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(0, 1, 2));
+});
+
+test("a fast drag across a row leaves no gaps", async ({ page }) => {
+  await drag(
+    page,
+    [await cellCenter(page, 4, 1), await cellCenter(page, 4, 5)],
+    1,
+  );
+  await expect
+    .poll(() => pressedStates(page))
+    .toEqual(gridWithFilled(15, 16, 17, 18, 19));
+});
+
+test("a stroke from the margin takes its mode from the first cell it reaches", async ({
+  page,
+}) => {
+  const end = await cellCenter(page, 2, 3);
+  const margin = { x: (await cellCenter(page, 2, 1)).x - 50, y: end.y };
+
+  await cell(page, 2, 2).click();
+  await drag(page, [margin, end]);
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(5, 6, 7));
+
+  await cell(page, 2, 2).click();
+  await drag(page, [margin, end], 1);
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
+});
+
+test("a stroke continues after leaving and re-entering the canvas", async ({
+  page,
+}) => {
+  const start = await cellCenter(page, 1, 2);
+  const end = await cellCenter(page, 1, 4);
+  await drag(page, [
+    start,
+    { x: start.x, y: start.y - 120 },
+    { x: end.x, y: end.y - 120 },
+    end,
+  ]);
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(1, 3));
+});
+
+test("a stroke ends when released outside the canvas", async ({ page }) => {
+  const start = await cellCenter(page, 1, 2);
+  await drag(page, [start, { x: start.x, y: start.y - 120 }]);
+  const { x, y } = await cellCenter(page, 3, 2);
+  await page.mouse.move(x, y, { steps: 10 });
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(1));
+});
+
+test("a stroke ends when the primary button is released while another is held", async ({
+  page,
+}) => {
+  const start = await cellCenter(page, 1, 1);
+  const end = await cellCenter(page, 1, 4);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.down({ button: "right" });
+  await page.mouse.up();
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await page.mouse.up({ button: "right" });
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(0));
+});
+
+test("only a plain primary button press draws", async ({ page }) => {
+  await cell(page, 1, 1).click({ button: "right" });
+  await cell(page, 1, 2).click({ button: "middle" });
+  await cell(page, 1, 3).click({ modifiers: ["Control"] });
+  await cell(page, 5, 5).click();
+  await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(24));
+});
+
+test("dragging from the canvas selects no text", async ({ page }) => {
+  const footer = (await page.getByRole("contentinfo").boundingBox())!;
+  const corner = await cellCenter(page, 5, 1);
+  const margin = { x: corner.x - 50, y: corner.y + 50 };
+  for (const start of [margin, corner]) {
+    await drag(page, [start, { x: footer.x + 100, y: footer.y + 10 }]);
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
+  }
+});
+
+test.describe("on a touch screen", () => {
+  test.use({
+    viewport: { width: 375, height: 500 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("a tap toggles one cell once", async ({ page }) => {
+    await cell(page, 2, 2).tap();
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(6));
+
+    await cell(page, 2, 2).tap();
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
+  });
+
+  test("a finger draws without scrolling the page", async ({ page }) => {
+    await swipe(
+      page,
+      await cellCenter(page, 5, 3),
+      await cellCenter(page, 1, 3),
+    );
+    await expect
+      .poll(() => pressedStates(page))
+      .toEqual(gridWithFilled(2, 7, 12, 17, 22));
+    expect(await scrollPosition(page)).toBe(0);
+  });
+
+  test("the page still scrolls from outside the canvas", async ({ page }) => {
+    const heading = (await page
+      .getByRole("heading", { name: "Color" })
+      .boundingBox())!;
+    const start = { x: heading.x + 10, y: heading.y + 5 };
+    await swipe(page, start, { x: start.x, y: start.y - 200 });
+    await expect.poll(() => scrollPosition(page)).toBeGreaterThan(0);
+    expect(await pressedStates(page)).toEqual(gridWithFilled());
+  });
+
+  test("a second finger is ignored", async ({ page }) => {
+    const touch = await touchScreen(page);
+    const first = await cellCenter(page, 1, 1);
+    await touch.press(first);
+    await touch.press(first, await cellCenter(page, 4, 1));
+    await touch.move(first, await cellCenter(page, 4, 5));
+    await touch.move(
+      await cellCenter(page, 1, 3),
+      await cellCenter(page, 4, 5),
+    );
+    await touch.release();
+    await expect
+      .poll(() => pressedStates(page))
+      .toEqual(gridWithFilled(0, 1, 2));
+  });
+
+  test("a finger on the canvas can't start a stroke while another is down elsewhere", async ({
+    page,
+  }) => {
+    const heading = (await page
+      .getByRole("heading", { name: "Create your identicon" })
+      .boundingBox())!;
+    const resting = { x: heading.x + 10, y: heading.y + 10 };
+    const touch = await touchScreen(page);
+    await touch.press(resting);
+    await touch.press(resting, await cellCenter(page, 2, 2));
+    await touch.release();
+
+    await cell(page, 4, 4).tap();
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(18));
+  });
+
+  test("a cancelled touch ends the stroke", async ({ page }) => {
+    const touch = await touchScreen(page);
+    await touch.press(await cellCenter(page, 1, 1));
+    await touch.cancel();
+    await touch.press(await cellCenter(page, 3, 1));
+    await touch.move(await cellCenter(page, 3, 3));
+    await touch.release();
+    await expect
+      .poll(() => pressedStates(page))
+      .toEqual(gridWithFilled(0, 10, 11, 12));
+  });
 });
 
 test("Clear empties the grid", async ({ page }) => {

@@ -6,15 +6,29 @@ export const MARGIN = CELL_SIZE / 2;
 export const IMAGE_SIZE = GRID_SIZE * CELL_SIZE + 2 * MARGIN;
 export const BACKGROUND = "#f0f0f0";
 
+export const GRID_OFFSETS = Array.from(
+  { length: GRID_SIZE + 1 },
+  (_, i) => MARGIN + i * CELL_SIZE,
+);
+
+export type Point = { x: number; y: number };
+
 export const position = (index: number) => ({
   row: Math.floor(index / GRID_SIZE),
   column: index % GRID_SIZE,
 });
 
-export const origin = (index: number) => ({
+export const origin = (index: number): Point => ({
   x: MARGIN + position(index).column * CELL_SIZE,
   y: MARGIN + position(index).row * CELL_SIZE,
 });
+
+export const cellAt = ({ x, y }: Point) => {
+  const column = Math.floor((x - MARGIN) / CELL_SIZE);
+  const row = Math.floor((y - MARGIN) / CELL_SIZE);
+  const isOnGrid = [column, row].every((n) => n >= 0 && n < GRID_SIZE);
+  return isOnGrid ? row * GRID_SIZE + column : null;
+};
 
 export async function downloadPng(cells: boolean[], color: Color) {
   const canvas = document.createElement("canvas");
