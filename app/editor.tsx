@@ -19,7 +19,7 @@ export function Editor() {
   }
 
   return (
-    <div className="mt-6 grid gap-8 md:grid-cols-[420px_1fr]">
+    <div className="mx-auto mt-6 grid max-w-105 gap-8 md:max-w-none md:grid-cols-[420px_1fr]">
       <Canvas cells={cells} color={color} onPaint={paint} />
       <div className="self-start overflow-hidden rounded-md border border-line">
         <div className="p-4">

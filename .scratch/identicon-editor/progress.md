@@ -57,3 +57,13 @@
 
 - The canvas focus ring uses fixed black and white because the canvas looks the same in both modes. Don't switch it to theme variables.
 - Controls outside the canvas still use the browser's default focus ring.
+
+## 06 — Phones, dark mode and removing the prototype (done)
+
+- Dark values are in one media query in `app/globals.css`. `color-scheme` is set there and in `app/layout.tsx`, whose meta tag applies before the CSS loads.
+- Below 768 px the editor is capped at 420 px and centered. The prototype let the canvas grow to 735 px, which filled a landscape phone and left little room to scroll, because the canvas blocks touch scrolling.
+- The selected swatch's focus ring has a 4 px offset instead of 2 px, so it sits outside the selection ring.
+- The prototype and its lint and format ignores are gone. It can be restored from `0a18444`.
+- In the tests, `colorAt` samples one page pixel. Prefer it to decoding full-page screenshots, which is slow enough to time out.
+- Checked only in Chromium, with emulated phones. Firefox, Safari and real phones were not checked.
+- Nothing was pushed. Pushing `master` deploys to production.

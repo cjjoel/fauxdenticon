@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const cells = (page: Page) =>
   page.getByRole("button", { name: /^Row \d, column \d$/ });
@@ -43,6 +43,12 @@ const decodePng = async (page: Page, png: Buffer) => {
   };
 };
 
+const colorAt = async (page: Page, x: number, y: number) => {
+  const clip = { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 };
+  const { pixel } = await decodePng(page, await page.screenshot({ clip }));
+  return pixel(0, 0);
+};
+
 const centerColor = async (page: Page, row: number, column: number) => {
   await movePointerOffGrid(page);
   const { width, height, pixel } = await decodePng(
@@ -58,12 +64,25 @@ const gridWithFilled = (...filled: number[]) =>
 
 type Point = { x: number; y: number };
 
+const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+
+const canvasBox = async (page: Page) => {
+  const grid = await boxOf(page.getByRole("grid"));
+  const margin = grid.width / 10;
+  return {
+    x: grid.x - margin,
+    y: grid.y - margin,
+    width: grid.width + 2 * margin,
+    height: grid.height + 2 * margin,
+  };
+};
+
 const cellCenter = async (
   page: Page,
   row: number,
   column: number,
 ): Promise<Point> => {
-  const box = (await cell(page, row, column).boundingBox())!;
+  const box = await boxOf(cell(page, row, column));
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
@@ -120,6 +139,8 @@ const slider = (page: Page, name: "Hue" | "Saturation" | "Lightness") =>
 
 const downloadButton = (page: Page) =>
   page.getByRole("button", { name: "Download PNG" });
+
+const clearButton = (page: Page) => page.getByRole("button", { name: "Clear" });
 
 const downloadPng = async (page: Page) => {
   const downloading = page.waitForEvent("download");
@@ -297,7 +318,7 @@ test("only a plain primary button press draws", async ({ page }) => {
 });
 
 test("dragging from the canvas selects no text", async ({ page }) => {
-  const footer = (await page.getByRole("contentinfo").boundingBox())!;
+  const footer = await boxOf(page.getByRole("contentinfo"));
   const corner = await cellCenter(page, 5, 1);
   const margin = { x: corner.x - 50, y: corner.y + 50 };
   for (const start of [margin, corner]) {
@@ -334,9 +355,7 @@ test.describe("on a touch screen", () => {
   });
 
   test("the page still scrolls from outside the canvas", async ({ page }) => {
-    const heading = (await page
-      .getByRole("heading", { name: "Color" })
-      .boundingBox())!;
+    const heading = await boxOf(page.getByRole("heading", { name: "Color" }));
     const start = { x: heading.x + 10, y: heading.y + 5 };
     await swipe(page, start, { x: start.x, y: start.y - 200 });
     await expect.poll(() => scrollPosition(page)).toBeGreaterThan(0);
@@ -362,9 +381,9 @@ test.describe("on a touch screen", () => {
   test("a finger on the canvas can't start a stroke while another is down elsewhere", async ({
     page,
   }) => {
-    const heading = (await page
-      .getByRole("heading", { name: "Create your identicon" })
-      .boundingBox())!;
+    const heading = await boxOf(
+      page.getByRole("heading", { name: "Create your identicon" }),
+    );
     const resting = { x: heading.x + 10, y: heading.y + 10 };
     const touch = await touchScreen(page);
     await touch.press(resting);
@@ -386,6 +405,85 @@ test.describe("on a touch screen", () => {
       .poll(() => pressedStates(page))
       .toEqual(gridWithFilled(0, 10, 11, 12));
   });
+});
+
+for (const { width, height, canvasSize } of [
+  { width: 320, height: 568, canvasSize: 288 },
+  { width: 375, height: 667, canvasSize: 343 },
+  { width: 740, height: 360, canvasSize: 420 },
+]) {
+  test.describe(`on a ${width}×${height} phone`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("the settings stack below a square canvas without horizontal overflow", async ({
+      page,
+    }) => {
+      const canvas = await canvasBox(page);
+      expect(canvas.width).toBeCloseTo(canvasSize, 0);
+      expect(canvas.height).toBeCloseTo(canvasSize, 0);
+
+      const heading = await boxOf(page.getByRole("heading", { name: "Color" }));
+      expect(heading.y).toBeGreaterThan(canvas.y + canvas.height);
+
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    });
+
+    test("every control can be reached and used", async ({ page }) => {
+      await cell(page, 5, 5).tap();
+      await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(24));
+      await swatches(page).last().tap();
+      await expect(selectedSwatches(page)).toHaveAccessibleName("Rose");
+      for (const name of ["Hue", "Saturation", "Lightness"] as const) {
+        const before = await slider(page, name).inputValue();
+        await slider(page, name).tap({ position: { x: 20, y: 16 } });
+        await expect(slider(page, name)).not.toHaveValue(before);
+      }
+      await downloadPng(page);
+      await clearButton(page).tap();
+      await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
+    });
+
+    test("strokes fill the cells under the finger", async ({ page }) => {
+      const topLeft = await boxOf(cell(page, 2, 2));
+      const bottomRight = await boxOf(cell(page, 2, 4));
+      await swipe(
+        page,
+        { x: topLeft.x + 2, y: topLeft.y + 2 },
+        {
+          x: bottomRight.x + bottomRight.width - 2,
+          y: bottomRight.y + bottomRight.height - 2,
+        },
+      );
+      await expect
+        .poll(() => pressedStates(page))
+        .toEqual(gridWithFilled(6, 7, 8));
+    });
+
+    test("the download is still 420×420", async ({ page }) => {
+      await cell(page, 1, 1).tap();
+      const { file } = await downloadPng(page);
+      const image = await decodePng(page, file);
+      expect([image.width, image.height]).toEqual([420, 420]);
+    });
+  });
+}
+
+test("the settings sit beside a 420 px canvas from 768 px wide", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  const canvas = await canvasBox(page);
+  expect(canvas.width).toBeCloseTo(420, 0);
+  expect(canvas.height).toBeCloseTo(420, 0);
+
+  const heading = await boxOf(page.getByRole("heading", { name: "Color" }));
+  expect(heading.x).toBeGreaterThan(canvas.x + canvas.width);
+  expect(heading.y).toBeLessThan(canvas.y + canvas.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    768,
+  );
 });
 
 test("arrow keys move focus one cell in each direction", async ({ page }) => {
@@ -536,7 +634,7 @@ test("Clear empties the grid", async ({ page }) => {
   await cell(page, 3, 3).click();
   await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(0, 12));
 
-  await page.getByRole("button", { name: "Clear" }).click();
+  await clearButton(page).click();
   await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
 });
 
@@ -648,7 +746,7 @@ for (const { name, lowest, highest } of [
 test("Clear keeps the selected color", async ({ page }) => {
   await page.getByRole("button", { name: "Azure" }).click();
   await cell(page, 1, 1).click();
-  await page.getByRole("button", { name: "Clear" }).click();
+  await clearButton(page).click();
 
   await expect(selectedSwatches(page)).toHaveAccessibleName("Azure");
   await expect(slider(page, "Hue")).toHaveValue("210");
@@ -667,7 +765,7 @@ test("Download is disabled while the canvas is blank", async ({ page }) => {
   await expect(downloadButton(page)).toBeDisabled();
 
   await cell(page, 2, 3).click();
-  await page.getByRole("button", { name: "Clear" }).click();
+  await clearButton(page).click();
   await expect(downloadButton(page)).toBeDisabled();
 });
 
@@ -747,3 +845,134 @@ test("the drawing and color stay editable after a download", async ({
   expect(pixel(70, 70)).toEqual([105, 158, 211, 255]);
   expect(pixel(210, 210)).toEqual([105, 158, 211, 255]);
 });
+
+for (const { colorScheme, ...colors } of [
+  {
+    colorScheme: "light",
+    background: [255, 255, 255, 255],
+    panel: [246, 248, 250, 255],
+    border: [209, 217, 224, 255],
+    primary: [31, 136, 61, 255],
+    text: "rgb(31, 35, 40)",
+    muted: "rgb(89, 99, 110)",
+    nativeText: "rgb(0, 0, 0)",
+  },
+  {
+    colorScheme: "dark",
+    background: [13, 17, 23, 255],
+    panel: [21, 27, 35, 255],
+    border: [61, 68, 77, 255],
+    primary: [35, 134, 54, 255],
+    text: "rgb(240, 246, 252)",
+    muted: "rgb(145, 152, 161)",
+    nativeText: "rgb(255, 255, 255)",
+  },
+] as const) {
+  test(`the page and its controls follow the system's ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await cell(page, 1, 1).click();
+    await movePointerOffGrid(page);
+    const clear = await boxOf(clearButton(page));
+    const download = await boxOf(downloadButton(page));
+
+    for (const [name, x, y, expected] of [
+      ["page", 2, 2, colors.background],
+      ["panel", clear.x - 8, clear.y + 18, colors.panel],
+      ["border", clear.x + 100, clear.y, colors.border],
+      ["Clear", clear.x + 20, clear.y + 18, colors.panel],
+      ["Download", download.x + 10, download.y + 18, colors.primary],
+    ] as const) {
+      expect(await colorAt(page, x, y), name).toEqual(expected);
+    }
+    await expect(page.getByRole("heading", { name: "Color" })).toHaveCSS(
+      "color",
+      colors.text,
+    );
+    await expect(page.getByText("Not affiliated with GitHub.")).toHaveCSS(
+      "color",
+      colors.muted,
+    );
+    const nativeText = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.color = "canvastext";
+      document.body.append(probe);
+      return getComputedStyle(probe).color;
+    });
+    expect(nativeText).toBe(colors.nativeText);
+  });
+}
+
+test("the canvas looks the same in light and dark mode", async ({ page }) => {
+  await cell(page, 2, 2).click();
+  await page.keyboard.press("ArrowRight");
+  await movePointerOffGrid(page);
+  const clip = await canvasBox(page);
+
+  const screenshotIn = async (colorScheme: "light" | "dark") => {
+    await page.emulateMedia({ colorScheme });
+    return page.screenshot({ clip });
+  };
+  const light = await screenshotIn("light");
+  const dark = await screenshotIn("dark");
+
+  expect(dark.equals(light)).toBe(true);
+  const { pixel } = await decodePng(page, dark);
+  expect(pixel(210, 17)).toEqual([240, 240, 240, 255]);
+  expect(pixel(280, 210)).toEqual([240, 240, 240, 255]);
+});
+
+for (const { colorScheme, focus, selected } of [
+  {
+    colorScheme: "light",
+    focus: [9, 105, 218, 255],
+    selected: [31, 35, 40, 255],
+  },
+  {
+    colorScheme: "dark",
+    focus: [68, 147, 248, 255],
+    selected: [240, 246, 252, 255],
+  },
+] as const) {
+  test(`focus and the selected swatch are both visible in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await cell(page, 1, 1).click();
+    await movePointerOffGrid(page);
+
+    const colorsAbove = async (control: Locator) => {
+      const { x, y, width } = await boxOf(control);
+      return [
+        await colorAt(page, x + width / 2, y - 3),
+        await colorAt(page, x + width / 2, y - 5),
+      ];
+    };
+    const focusByKeyboard = async (control: Locator) => {
+      await page.keyboard.press("Tab");
+      await expect(control).toBeFocused();
+    };
+
+    const red = swatches(page).first();
+    expect((await colorsAbove(red))[0]).toEqual(selected);
+    await focusByKeyboard(red);
+    expect(await colorsAbove(red)).toEqual([selected, focus]);
+
+    const orange = swatches(page).nth(1);
+    await focusByKeyboard(orange);
+    expect((await colorsAbove(orange))[0]).toEqual(focus);
+
+    await swatches(page).last().focus();
+    for (const control of [
+      slider(page, "Hue"),
+      slider(page, "Saturation"),
+      slider(page, "Lightness"),
+      downloadButton(page),
+      clearButton(page),
+    ]) {
+      await focusByKeyboard(control);
+      expect((await colorsAbove(control))[0]).toEqual(focus);
+    }
+  });
+}

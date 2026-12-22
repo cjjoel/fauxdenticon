@@ -76,7 +76,7 @@ export function ColorPicker({
             aria-label={swatch.name}
             aria-pressed={toCss(swatch.color) === toCss(color)}
             onClick={() => onChange(swatch.color)}
-            className="h-9 cursor-pointer rounded-md inset-ring inset-ring-black/12 aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-background"
+            className="h-9 cursor-pointer rounded-md inset-ring inset-ring-black/12 aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-background aria-pressed:outline-offset-4"
             style={{ backgroundColor: toCss(swatch.color) }}
           />
         ))}
