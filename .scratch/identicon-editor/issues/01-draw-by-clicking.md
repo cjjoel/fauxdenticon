@@ -4,7 +4,7 @@
 
 **Blocked by:** None — can start immediately
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Spec:** `.scratch/identicon-editor/spec.md` (stories 1–5, 11, 13, 26, 27, 42, 44)
 
@@ -12,30 +12,30 @@ Work locally. Do not push: every push to `master` deploys to production, and the
 
 ## Page
 
-- [ ] The editor replaces the starter content. The page shell is server-rendered and the editor is a client component.
-- [ ] The page title is "Fauxdenticon", the visible heading is "Create your identicon", and the metadata description matches the app.
-- [ ] The starter fonts and unused starter images are removed.
-- [ ] The footer reads "Not affiliated with GitHub."
-- [ ] On wide screens, the canvas is on the left at 420 px and a bordered settings box is on the right. For now the box contains only Clear; tickets 02 and 03 add the rest.
+- [x] The editor replaces the starter content. The page shell is server-rendered and the editor is a client component.
+- [x] The page title is "Fauxdenticon", the visible heading is "Create your identicon", and the metadata description matches the app.
+- [x] The starter fonts and unused starter images are removed.
+- [x] The footer reads "Not affiliated with GitHub."
+- [x] On wide screens, the canvas is on the left at 420 px and a bordered settings box is on the right. For now the box contains only Clear; tickets 02 and 03 add the rest.
 
 ## Canvas
 
-- [ ] The page opens with 25 empty cells on a `#f0f0f0` canvas, with a margin of half a cell on all sides.
-- [ ] Clicking a cell toggles it and leaves the other 24 unchanged. Filled cells use `hsl(0 55% 62%)`.
-- [ ] Filled neighbors have no visible gap between them.
-- [ ] Each cell is a button that exposes its filled state as its accessible pressed state, which the tests read.
-- [ ] Cells show a hover effect on devices that support hover.
-- [ ] Grid lines are always visible.
-- [ ] The crop guide always shades the area outside the circle inscribed in the full canvas. Cells under it can be clicked as normal.
-- [ ] Clear empties the grid immediately, with no confirmation.
+- [x] The page opens with 25 empty cells on a `#f0f0f0` canvas, with a margin of half a cell on all sides.
+- [x] Clicking a cell toggles it and leaves the other 24 unchanged. Filled cells use `hsl(0 55% 62%)`.
+- [x] Filled neighbors have no visible gap between them.
+- [x] Each cell is a button that exposes its filled state as its accessible pressed state, which the tests read.
+- [x] Cells show a hover effect on devices that support hover.
+- [x] Grid lines are always visible.
+- [x] The crop guide always shades the area outside the circle inscribed in the full canvas. Cells under it can be clicked as normal.
+- [x] Clear empties the grid immediately, with no confirmation.
 
 ## Tests and CI
 
-- [ ] Playwright is a dev dependency with a script to run it.
-- [ ] Tests cover the opening state of the grid, toggling one cell, clicking a cell under the crop guide, and Clear.
-- [ ] CI runs Playwright in its own job, in parallel with the existing check job.
-- [ ] The deploy job waits for both jobs to pass.
-- [ ] Lint, format check and typecheck pass.
+- [x] Playwright is a dev dependency with a script to run it.
+- [x] Tests cover the opening state of the grid, toggling one cell, clicking a cell under the crop guide, and Clear.
+- [x] CI runs Playwright in its own job, in parallel with the existing check job.
+- [x] The deploy job waits for both jobs to pass.
+- [x] Lint, format check and typecheck pass.
 
 ## Visual reference
 
