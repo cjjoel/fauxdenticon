@@ -8,8 +8,16 @@
 - Grid lines are drawn over filled cells because the ticket says they are always visible. The prototype drew them underneath.
 - `npm run test:e2e` builds the app and tests it on port 3100. Run `npx playwright install chromium` first on a new machine.
 
+## 02 — Pick a color (done)
+
+- `app/color.ts` holds the `Color` type, the swatches and `toCss`. `app/color-picker.tsx` holds the swatches and sliders. The color state is in `app/editor.tsx`.
+- Slider styles are in `app/globals.css` and apply to every range input. They were checked by eye in Chromium, Firefox and WebKit. The automated tests run only in Chromium.
+- Track gradients are inset by half a thumb, so the color under the thumb matches the selected color.
+- In the tests, `centerColor` reads a cell's on-screen color from a screenshot. Ticket 03 needs a similar PNG decoder for the download.
+
 ### For ticket 06
 
 - The prototype fails lint and format check, so it is ignored in `eslint.config.mjs` and `.prettierignore`. Remove both entries when deleting it.
 - The prototype is committed (`0a18444`), although the ticket and spec say it isn't.
 - The starter dark mode styles were removed. Colors are CSS variables in `app/globals.css`, ready for dark values.
+- The selected swatch ring sits 2–4 px outside the swatch, exactly where a 2 px focus ring with a 2 px offset would go. The two need to be told apart.

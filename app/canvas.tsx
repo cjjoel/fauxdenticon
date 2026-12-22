@@ -1,3 +1,5 @@
+import { toCss, type Color } from "./color";
+
 export const SIZE = 5;
 const CELL = 70;
 const MARGIN = CELL / 2;
@@ -17,9 +19,11 @@ const position = (index: number) => ({
 
 export function Canvas({
   cells,
+  color,
   onToggle,
 }: {
   cells: boolean[];
+  color: Color;
   onToggle: (index: number) => void;
 }) {
   return (
@@ -39,7 +43,7 @@ export function Canvas({
                 y={MARGIN + position(i).row * CELL}
                 width={CELL}
                 height={CELL}
-                fill="hsl(0 55% 62%)"
+                fill={toCss(color)}
                 shapeRendering="crispEdges"
               />
             ),

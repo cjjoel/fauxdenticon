@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Draw on the canvas by clicking
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Spec:** `.scratch/identicon-editor/spec.md` (stories 14–25, 39)
 
@@ -20,26 +20,26 @@ type Color = { h: number; s: number; l: number };
 
 ## Swatches
 
-- [ ] There are 12 swatches at 30° hue intervals from 0°, each with 55% saturation and 62% lightness.
-- [ ] Their accessible names, in order, are Red, Orange, Yellow, Lime, Green, Mint, Cyan, Azure, Blue, Violet, Magenta and Rose.
-- [ ] Red is selected on load.
-- [ ] Clicking a swatch sets all three sliders.
-- [ ] A swatch is marked as selected, visually and to screen readers, only when the current color matches it exactly.
+- [x] There are 12 swatches at 30° hue intervals from 0°, each with 55% saturation and 62% lightness.
+- [x] Their accessible names, in order, are Red, Orange, Yellow, Lime, Green, Mint, Cyan, Azure, Blue, Violet, Magenta and Rose.
+- [x] Red is selected on load.
+- [x] Clicking a swatch sets all three sliders.
+- [x] A swatch is marked as selected, visually and to screen readers, only when the current color matches it exactly.
 
 ## Sliders
 
-- [ ] The sliders are native range inputs in whole steps: hue 0–359°, saturation 45–65%, lightness 55–75%.
-- [ ] Moving a slider changes only its own value.
-- [ ] Each slider has an accessible name and shows its current value with its unit, which screen readers also announce.
-- [ ] Each track previews the colors it leads to, given the other two values.
-- [ ] The tracks and thumbs are styled in Chromium, Firefox and Safari.
+- [x] The sliders are native range inputs in whole steps: hue 0–359°, saturation 45–65%, lightness 55–75%.
+- [x] Moving a slider changes only its own value.
+- [x] Each slider has an accessible name and shows its current value with its unit, which screen readers also announce.
+- [x] Each track previews the colors it leads to, given the other two values.
+- [x] The tracks and thumbs are styled in Chromium, Firefox and Safari.
 
 ## Behavior
 
-- [ ] A color change applies to every filled cell immediately.
-- [ ] Clear keeps the selected color.
-- [ ] The settings box shows the "Color" heading, swatches, then the hue, saturation and lightness sliders, above Clear.
-- [ ] Tests cover the default selection, a swatch updating all sliders, a slider changing only its own value and clearing the swatch selection, the slider limits, filled cells changing color, and Clear keeping the color.
+- [x] A color change applies to every filled cell immediately.
+- [x] Clear keeps the selected color.
+- [x] The settings box shows the "Color" heading, swatches, then the hue, saturation and lightness sliders, above Clear.
+- [x] Tests cover the default selection, a swatch updating all sliders, a slider changing only its own value and clearing the swatch selection, the slider limits, filled cells changing color, and Clear keeping the color.
 
 ## Visual reference
 
