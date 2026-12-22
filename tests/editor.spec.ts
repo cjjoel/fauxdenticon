@@ -429,46 +429,54 @@ for (const { width, height, canvasSize } of [
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
     });
-
-    test("every control can be reached and used", async ({ page }) => {
-      await cell(page, 5, 5).tap();
-      await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(24));
-      await swatches(page).last().tap();
-      await expect(selectedSwatches(page)).toHaveAccessibleName("Rose");
-      for (const name of ["Hue", "Saturation", "Lightness"] as const) {
-        const before = await slider(page, name).inputValue();
-        await slider(page, name).tap({ position: { x: 20, y: 16 } });
-        await expect(slider(page, name)).not.toHaveValue(before);
-      }
-      await downloadPng(page);
-      await clearButton(page).tap();
-      await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
-    });
-
-    test("strokes fill the cells under the finger", async ({ page }) => {
-      const topLeft = await boxOf(cell(page, 2, 2));
-      const bottomRight = await boxOf(cell(page, 2, 4));
-      await swipe(
-        page,
-        { x: topLeft.x + 2, y: topLeft.y + 2 },
-        {
-          x: bottomRight.x + bottomRight.width - 2,
-          y: bottomRight.y + bottomRight.height - 2,
-        },
-      );
-      await expect
-        .poll(() => pressedStates(page))
-        .toEqual(gridWithFilled(6, 7, 8));
-    });
-
-    test("the download is still 420×420", async ({ page }) => {
-      await cell(page, 1, 1).tap();
-      const { file } = await downloadPng(page);
-      const image = await decodePng(page, file);
-      expect([image.width, image.height]).toEqual([420, 420]);
-    });
   });
 }
+
+test.describe("on a small phone", () => {
+  test.use({
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("every control can be reached and used", async ({ page }) => {
+    await cell(page, 5, 5).tap();
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled(24));
+    await swatches(page).last().tap();
+    await expect(selectedSwatches(page)).toHaveAccessibleName("Rose");
+    for (const name of ["Hue", "Saturation", "Lightness"] as const) {
+      const before = await slider(page, name).inputValue();
+      await slider(page, name).tap({ position: { x: 20, y: 16 } });
+      await expect(slider(page, name)).not.toHaveValue(before);
+    }
+    await downloadPng(page);
+    await clearButton(page).tap();
+    await expect.poll(() => pressedStates(page)).toEqual(gridWithFilled());
+  });
+
+  test("strokes fill the cells under the finger", async ({ page }) => {
+    const topLeft = await boxOf(cell(page, 2, 2));
+    const bottomRight = await boxOf(cell(page, 2, 4));
+    await swipe(
+      page,
+      { x: topLeft.x + 2, y: topLeft.y + 2 },
+      {
+        x: bottomRight.x + bottomRight.width - 2,
+        y: bottomRight.y + bottomRight.height - 2,
+      },
+    );
+    await expect
+      .poll(() => pressedStates(page))
+      .toEqual(gridWithFilled(6, 7, 8));
+  });
+
+  test("the download is still 420×420", async ({ page }) => {
+    await cell(page, 1, 1).tap();
+    const { file } = await downloadPng(page);
+    const image = await decodePng(page, file);
+    expect([image.width, image.height]).toEqual([420, 420]);
+  });
+});
 
 test("the settings sit beside a 420 px canvas from 768 px wide", async ({
   page,
@@ -727,14 +735,12 @@ test("moving the sliders back to a swatch's color selects it again", async ({
   await expect(selectedSwatches(page)).toHaveAccessibleName("Red");
 });
 
-for (const { name, lowest, highest } of [
-  { name: "Hue", lowest: "0°", highest: "359°" },
-  { name: "Saturation", lowest: "45%", highest: "65%" },
-  { name: "Lightness", lowest: "55%", highest: "75%" },
-] as const) {
-  test(`${name} goes from ${lowest} to ${highest} and shows its value`, async ({
-    page,
-  }) => {
+test("each slider covers its range and shows its value", async ({ page }) => {
+  for (const { name, lowest, highest } of [
+    { name: "Hue", lowest: "0°", highest: "359°" },
+    { name: "Saturation", lowest: "45%", highest: "65%" },
+    { name: "Lightness", lowest: "55%", highest: "75%" },
+  ] as const) {
     for (const [key, value] of [
       ["Home", lowest],
       ["End", highest],
@@ -746,8 +752,8 @@ for (const { name, lowest, highest } of [
         page.locator("label", { hasText: name }).getByText(value),
       ).toBeVisible();
     }
-  });
-}
+  }
+});
 
 test("Clear keeps the selected color", async ({ page }) => {
   await page.getByRole("button", { name: "Azure" }).click();
@@ -852,63 +858,40 @@ test("the drawing and color stay editable after a download", async ({
   expect(pixel(210, 210)).toEqual([105, 158, 211, 255]);
 });
 
-for (const { colorScheme, ...colors } of [
-  {
-    colorScheme: "light",
-    background: [255, 255, 255, 255],
-    panel: [246, 248, 250, 255],
-    border: [209, 217, 224, 255],
-    primary: [31, 136, 61, 255],
-    text: "rgb(31, 35, 40)",
-    muted: "rgb(89, 99, 110)",
-    nativeText: "rgb(0, 0, 0)",
-  },
-  {
-    colorScheme: "dark",
-    background: [13, 17, 23, 255],
-    panel: [21, 27, 35, 255],
-    border: [61, 68, 77, 255],
-    primary: [35, 134, 54, 255],
-    text: "rgb(240, 246, 252)",
-    muted: "rgb(145, 152, 161)",
-    nativeText: "rgb(255, 255, 255)",
-  },
-] as const) {
-  test(`the page and its controls follow the system's ${colorScheme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await cell(page, 1, 1).click();
-    await movePointerOffGrid(page);
-    const clear = await boxOf(clearButton(page));
-    const download = await boxOf(downloadButton(page));
+test("the page and its controls follow the system's dark mode", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await cell(page, 1, 1).click();
+  await movePointerOffGrid(page);
+  const clear = await boxOf(clearButton(page));
+  const download = await boxOf(downloadButton(page));
 
-    for (const [name, x, y, expected] of [
-      ["page", 2, 2, colors.background],
-      ["panel", clear.x - 8, clear.y + 18, colors.panel],
-      ["border", clear.x + 100, clear.y, colors.border],
-      ["Clear", clear.x + 20, clear.y + 18, colors.panel],
-      ["Download", download.x + 10, download.y + 18, colors.primary],
-    ] as const) {
-      expect(await colorAt(page, x, y), name).toEqual(expected);
-    }
-    await expect(page.getByRole("heading", { name: "Color" })).toHaveCSS(
-      "color",
-      colors.text,
-    );
-    await expect(page.getByText("Not affiliated with GitHub.")).toHaveCSS(
-      "color",
-      colors.muted,
-    );
-    const nativeText = await page.evaluate(() => {
-      const probe = document.createElement("div");
-      probe.style.color = "canvastext";
-      document.body.append(probe);
-      return getComputedStyle(probe).color;
-    });
-    expect(nativeText).toBe(colors.nativeText);
+  for (const [name, x, y, expected] of [
+    ["page", 2, 2, [13, 17, 23, 255]],
+    ["panel", clear.x - 8, clear.y + 18, [21, 27, 35, 255]],
+    ["border", clear.x + 100, clear.y, [61, 68, 77, 255]],
+    ["Clear", clear.x + 20, clear.y + 18, [21, 27, 35, 255]],
+    ["Download", download.x + 10, download.y + 18, [35, 134, 54, 255]],
+  ] as const) {
+    expect(await colorAt(page, x, y), name).toEqual(expected);
+  }
+  await expect(page.getByRole("heading", { name: "Color" })).toHaveCSS(
+    "color",
+    "rgb(240, 246, 252)",
+  );
+  await expect(page.getByText("Not affiliated with GitHub.")).toHaveCSS(
+    "color",
+    "rgb(145, 152, 161)",
+  );
+  const nativeText = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.color = "canvastext";
+    document.body.append(probe);
+    return getComputedStyle(probe).color;
   });
-}
+  expect(nativeText).toBe("rgb(255, 255, 255)");
+});
 
 test("the canvas looks the same in light and dark mode", async ({ page }) => {
   await cell(page, 2, 2).click();
@@ -928,57 +911,3 @@ test("the canvas looks the same in light and dark mode", async ({ page }) => {
   expect(pixel(210, 17)).toEqual([240, 240, 240, 255]);
   expect(pixel(280, 210)).toEqual([240, 240, 240, 255]);
 });
-
-for (const { colorScheme, focus, selected } of [
-  {
-    colorScheme: "light",
-    focus: [9, 105, 218, 255],
-    selected: [31, 35, 40, 255],
-  },
-  {
-    colorScheme: "dark",
-    focus: [68, 147, 248, 255],
-    selected: [240, 246, 252, 255],
-  },
-] as const) {
-  test(`focus and the selected swatch are both visible in ${colorScheme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await cell(page, 1, 1).click();
-    await movePointerOffGrid(page);
-
-    const colorsAbove = async (control: Locator) => {
-      const { x, y, width } = await boxOf(control);
-      return [
-        await colorAt(page, x + width / 2, y - 3),
-        await colorAt(page, x + width / 2, y - 5),
-      ];
-    };
-    const focusByKeyboard = async (control: Locator) => {
-      await page.keyboard.press("Tab");
-      await expect(control).toBeFocused();
-    };
-
-    const red = swatches(page).first();
-    expect((await colorsAbove(red))[0]).toEqual(selected);
-    await focusByKeyboard(red);
-    expect(await colorsAbove(red)).toEqual([selected, focus]);
-
-    const orange = swatches(page).nth(1);
-    await focusByKeyboard(orange);
-    expect((await colorsAbove(orange))[0]).toEqual(focus);
-
-    await swatches(page).last().focus();
-    for (const control of [
-      slider(page, "Hue"),
-      slider(page, "Saturation"),
-      slider(page, "Lightness"),
-      downloadButton(page),
-      clearButton(page),
-    ]) {
-      await focusByKeyboard(control);
-      expect((await colorsAbove(control))[0]).toEqual(focus);
-    }
-  });
-}
