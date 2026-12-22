@@ -54,3 +54,28 @@ jobs:
       - run: npx vercel@latest pull --yes --environment=$TARGET
       - run: npx vercel@latest build $PROD_FLAG
       - run: npx vercel@latest deploy --prebuilt $PROD_FLAG
+
+  pbt:
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: antithesishq/bombadil-action@v3
+        with:
+          version: 0.9.0
+          origin: https://fauxdenticon.vercel.app/
+          specification: bombadil/specification.ts
+          time-limit: 2m
+          exit-on-violation: true
+          output-path: bombadil-trace.bin
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bombadil-trace
+          path: bombadil-trace.bin
+          if-no-files-found: ignore
