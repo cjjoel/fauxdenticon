@@ -677,18 +677,24 @@ test("clicking a swatch selects it and sets all three sliders", async ({
   await expect(selectedSwatches(page)).toHaveAccessibleName("Azure");
 });
 
-test("a color change applies to every filled cell", async ({ page }) => {
+test("a color change applies only to cells painted afterwards", async ({
+  page,
+}) => {
   await cell(page, 1, 1).click();
-  await cell(page, 3, 3).click();
   await page.getByRole("button", { name: "Azure" }).click();
+  await cell(page, 3, 3).click();
+  await slider(page, "Hue").fill("120");
+  await cell(page, 5, 5).click();
 
-  await expect.poll(() => centerColor(page, 1, 1)).toBe("rgb(105, 158, 211)");
+  await expect.poll(() => centerColor(page, 1, 1)).toBe("rgb(211, 105, 105)");
   await expect.poll(() => centerColor(page, 3, 3)).toBe("rgb(105, 158, 211)");
   await expect.poll(() => centerColor(page, 2, 2)).toBe("rgb(240, 240, 240)");
 
-  await slider(page, "Hue").fill("120");
-  await expect.poll(() => centerColor(page, 1, 1)).toBe("rgb(105, 211, 105)");
-  await expect.poll(() => centerColor(page, 3, 3)).toBe("rgb(105, 211, 105)");
+  const { file } = await downloadPng(page);
+  const { pixel } = await decodePng(page, file);
+  expect(pixel(70, 70)).toEqual([211, 105, 105, 255]);
+  expect(pixel(210, 210)).toEqual([105, 158, 211, 255]);
+  expect(pixel(350, 350)).toEqual([105, 211, 105, 255]);
 });
 
 test("moving a slider changes only its own value and clears the swatch selection", async ({

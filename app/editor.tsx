@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Canvas } from "./canvas";
 import { SWATCHES } from "./color";
 import { ColorPicker } from "./color-picker";
-import { GRID_SIZE, downloadPng } from "./image";
+import { GRID_SIZE, downloadPng, type Cell } from "./image";
 
-const BLANK: boolean[] = Array(GRID_SIZE * GRID_SIZE).fill(false);
+const BLANK: Cell[] = Array(GRID_SIZE * GRID_SIZE).fill(null);
 
 export function Editor() {
   const [cells, setCells] = useState(BLANK);
@@ -14,13 +14,16 @@ export function Editor() {
 
   function paint(indexes: number[], filled: boolean) {
     setCells((previous) =>
-      previous.map((current, i) => (indexes.includes(i) ? filled : current)),
+      previous.map((current, i) => {
+        if (!indexes.includes(i)) return current;
+        return filled ? color : null;
+      }),
     );
   }
 
   return (
     <div className="mx-auto mt-6 grid max-w-105 gap-8 md:max-w-none md:grid-cols-[420px_1fr]">
-      <Canvas cells={cells} color={color} onPaint={paint} />
+      <Canvas cells={cells} onPaint={paint} />
       <div className="self-start overflow-hidden rounded-md border border-line">
         <div className="p-4">
           <h2 className="mb-3 font-semibold">Color</h2>
@@ -29,8 +32,8 @@ export function Editor() {
         <div className="flex flex-col gap-2 border-t border-line bg-panel p-4">
           <button
             type="button"
-            disabled={!cells.includes(true)}
-            onClick={() => downloadPng(cells, color)}
+            disabled={!cells.some(Boolean)}
+            onClick={() => downloadPng(cells)}
             className="h-9 cursor-pointer rounded-md bg-primary px-4 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             Download PNG

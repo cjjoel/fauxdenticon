@@ -13,6 +13,8 @@ export const GRID_OFFSETS = Array.from(
 
 export type Point = { x: number; y: number };
 
+export type Cell = Color | null;
+
 export const position = (index: number) => ({
   row: Math.floor(index / GRID_SIZE),
   column: index % GRID_SIZE,
@@ -33,7 +35,7 @@ export const cellAt = ({ x, y }: Point) => {
   return isOnGrid ? indexAt(row, column) : null;
 };
 
-export async function downloadPng(cells: boolean[], color: Color) {
+export async function downloadPng(cells: Cell[]) {
   const canvas = document.createElement("canvas");
   canvas.width = IMAGE_SIZE;
   canvas.height = IMAGE_SIZE;
@@ -42,10 +44,11 @@ export async function downloadPng(cells: boolean[], color: Color) {
   if (!context) throw new Error("Canvas 2D is not available.");
   context.fillStyle = BACKGROUND;
   context.fillRect(0, 0, IMAGE_SIZE, IMAGE_SIZE);
-  context.fillStyle = toCss(color);
-  cells.forEach((filled, i) => {
+  cells.forEach((cell, i) => {
+    if (!cell) return;
     const { x, y } = origin(i);
-    if (filled) context.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+    context.fillStyle = toCss(cell);
+    context.fillRect(x, y, CELL_SIZE, CELL_SIZE);
   });
 
   const blob = await new Promise<Blob | null>((resolve) =>

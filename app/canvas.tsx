@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { toCss, type Color } from "./color";
+import { toCss } from "./color";
 import {
   BACKGROUND,
   CELL_SIZE,
@@ -10,6 +10,7 @@ import {
   indexAt,
   origin,
   position,
+  type Cell,
   type Point,
 } from "./image";
 import { cellsBetween } from "./stroke";
@@ -46,11 +47,9 @@ function pointOnImage(event: PointerEvent<HTMLElement>): Point {
 
 export function Canvas({
   cells,
-  color,
   onPaint,
 }: {
-  cells: boolean[];
-  color: Color;
+  cells: Cell[];
   onPaint: (indexes: number[], filled: boolean) => void;
 }) {
   const stroke = useRef<Stroke | null>(null);
@@ -120,14 +119,14 @@ export function Canvas({
       >
         <rect width={IMAGE_SIZE} height={IMAGE_SIZE} fill={BACKGROUND} />
         {cells.map(
-          (filled, i) =>
-            filled && (
+          (cell, i) =>
+            cell && (
               <rect
                 key={i}
                 {...origin(i)}
                 width={CELL_SIZE}
                 height={CELL_SIZE}
-                fill={toCss(color)}
+                fill={toCss(cell)}
                 shapeRendering="crispEdges"
               />
             ),
@@ -161,7 +160,7 @@ export function Canvas({
                   }}
                   type="button"
                   aria-label={`Row ${row + 1}, column ${column + 1}`}
-                  aria-pressed={cells[i]}
+                  aria-pressed={cells[i] !== null}
                   tabIndex={i === tabStop ? 0 : -1}
                   onFocus={() => setTabStop(i)}
                   onKeyDown={(event) => handleKeyDown(event, i)}
